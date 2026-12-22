@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pudding scal - คำนวณ BMI & TDEE สไตล์ปอมปอมปุริน</title>
+    <!-- โหลด Tailwind CSS ผ่าน CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ภาษาไทยน่ารักๆ (Mali) จาก Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mali: ['Mali', 'sans-serif'],
+                    },
+                    colors: {
+                        puddingYellow: '#FFEFA1',    // เหลืองครีมพุดดิ้ง (สีหลัก)
+                        caramelLight: '#8B5E3C',     // น้ำตาลคาราเมลอ่อน (สีหลัก/ตัวอักษร)
+                        caramelDark: '#6B4423',      // น้ำตาลเข้มสำหรับเส้นขอบและข้อความ
+                        caramelBorder: '#A67C52',    // น้ำตาลขอบน่ารักๆ
+                        creamyNude: '#FFF9EC',       // ครีมมี่นู้ด (สีรอง/การ์ด)
+                        pastelPeach: '#FFD6C9',      // ชมพูพาสเทล/พีช (สีรอง)
+                        bgCreamYellow: '#FFFBEB',    // เหลืองพาสเทลนุ่มนวลอมครีม (พื้นหลัง)
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Mali', sans-serif;
+            background-color: #FFFBEB;
+            background-image: 
+                radial-gradient(#FFEFA1 2px, transparent 2px), 
+                radial-gradient(#FFD6C9 2px, #FFFBEB 2px);
+            background-size: 36px 36px;
+            background-position: 0 0, 18px 18px;
+            color: #6B4423;
+            overflow-x: hidden;
+        }
+
+        /* แอนิเมชันลอยตัวสำหรับไอคอนตกแต่ง (พุดดิ้ง ดาว หัวใจ) */
+        @keyframes float-slow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(6deg); }
+        }
+        @keyframes float-reverse {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(8px) rotate(-6deg); }
+        }
+        .animate-float-1 { animation: float-slow 4s ease-in-out infinite; }
+        .animate-float-2 { animation: float-reverse 5s ease-in-out infinite; }
+        .animate-float-3 { animation: float-slow 6s ease-in-out infinite 1s; }
+
+        /* แอนิเมชันน้องปอมปอมปุรินดุกดิ้ก */
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(-3deg) translateY(0); }
+            25% { transform: rotate(3deg) translateY(-4px); }
+            50% { transform: rotate(-3deg) translateY(0); }
+            75% { transform: rotate(3deg) translateY(-2px); }
+        }
+        .animate-wiggle {
+            animation: wiggle 1.2s ease-in-out infinite;
+        }
+
+        /* แอนิเมชันการ์ดพุดดิ้งดึ๋ง (Jiggle / Wobble) เวลาคำนวณเสร็จ */
+        @keyframes pudding-jiggle {
+            0% { transform: scale(0.85, 0.85) translateY(20px); opacity: 0; }
+            35% { transform: scale(1.06, 0.92) translateY(-6px); opacity: 1; }
+            55% { transform: scale(0.95, 1.05) translateY(2px); }
+            75% { transform: scale(1.02, 0.98) translateY(-2px); }
+            100% { transform: scale(1, 1) translateY(0); opacity: 1; }
+        }
+        .animate-pudding-jiggle {
+            animation: pudding-jiggle 0.8s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+        }
+
+        /* แอนิเมชันการ์ดปอมปอมดุกดิ้กเล็กๆ ตอนเปิดหน้าเว็บ */
+        @keyframes bounce-soft {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-bounce-soft {
+            animation: bounce-soft 2.5s infinite ease-in-out;
+        }
+
+        /* สไตล์ปุ่มกดแบบพุดดิ้งมีมิติ */
+        .pudding-btn {
+            box-shadow: 0 6px 0 #8B5E3C, 0 12px 20px -4px rgba(139, 94, 60, 0.3);
+            transition: all 0.15s ease;
+        }
+        .pudding-btn:hover {
+            filter: brightness(1.03);
+        }
+        .pudding-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #8B5E3C, 0 4px 8px -2px rgba(139, 94, 60, 0.2);
+        }
+
+        /* สไตล์การ์ดขอบมนมีขอบพุดดิ้ง */
+        .pudding-card {
+            box-shadow: 0 10px 25px -5px rgba(139, 94, 60, 0.12), 0 0 0 4px #FFEFA1;
+        }
+
+        /* สไตล์ป้ายกระดาษเล็กๆ */
+        .paper-sign {
+            box-shadow: 0 8px 0 #E5D5C0, 0 14px 24px rgba(139, 94, 60, 0.15);
+            background-image: repeating-linear-gradient(transparent, transparent 27px, #F3EADF 28px);
+        }
+
+        /* สติ๊กเกอร์ป้ายสถานะ */
+        .sticker-badge {
+            box-shadow: 0 4px 0 rgba(107, 68, 35, 0.15);
+            transform: rotate(-1.5deg);
+        }
+
+        /* ปรับแต่ง Scrollbar ให้เข้าธีม */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #FFF9EC; }
+        ::-webkit-scrollbar-thumb {
+            background: #FFEFA1;
+            border-radius: 9999px;
+            border: 2px solid #FFF9EC;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start py-6 px-4 sm:py-10 sm:px-6 relative">
+
+    <!-- ไอคอนพุดดิ้ง ดาว และหัวใจพาสเทลลอยตกแต่งพื้นหลัง -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0 max-w-4xl mx-auto">
+        <span class="absolute top-12 left-4 sm:left-10 text-3xl sm:text-4xl opacity-80 animate-float-1">🍮</span>
+        <span class="absolute top-36 right-5 sm:right-12 text-2xl sm:text-3xl opacity-80 animate-float-2">⭐</span>
+        <span class="absolute top-1/2 left-2 sm:left-6 text-2xl sm:text-3xl opacity-75 animate-float-3">💖</span>
+        <span class="absolute bottom-32 right-4 sm:right-10 text-3xl sm:text-4xl opacity-80 animate-float-1">🍮</span>
+        <span class="absolute bottom-16 left-6 sm:left-14 text-2xl sm:text-3xl opacity-75 animate-float-2">✨</span>
+        <span class="absolute top-2/3 right-2 sm:right-8 text-2xl sm:text-3xl opacity-70 animate-float-3">💕</span>
+    </div>
+
+    <!-- คอนเทนเนอร์หลัก (รองรับมือถือ และ iPad ทั้งแนวตั้ง-แนวนอน) -->
+    <main class="w-full max-w-xl mx-auto relative z-10 space-y-6">
+
+        <!-- 1. ส่วนหัวชื่อแอปคู่กับน้องปอมปอมปุริน -->
+        <header class="bg-creamyNude rounded-[2rem] p-5 sm:p-6 pudding-card border-2 border-caramelLight flex flex-col sm:flex-row items-center justify-center gap-4 text-center sm:text-left">
+            <!-- น้องปอมปอมปุริน SVG ตัวน้อย -->
+            <div class="animate-bounce-soft shrink-0">
+                <svg width="88" height="72" viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-sm">
+                    <path d="M40 50 C15 55, 8 85, 22 92 C35 98, 45 75, 48 60 Z" fill="#FFEFA1" stroke="#6B4423" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M120 50 C145 55, 152 85, 138 92 C125 98, 115 75, 112 60 Z" fill="#FFEFA1" stroke="#6B4423" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="80" cy="68" rx="46" ry="38" fill="#FFEFA1" stroke="#6B4423" stroke-width="4"/>
+                    <ellipse cx="80" cy="30" rx="34" ry="12" fill="#8B5E3C" stroke="#6B4423" stroke-width="4"/>
+                    <path d="M77 18 C77 12, 83 12, 83 18" stroke="#6B4423" stroke-width="4" stroke-linecap="round"/>
+                    <ellipse cx="52" cy="74" rx="8" ry="5" fill="#FFD6C9" opacity="0.9"/>
+                    <ellipse cx="108" cy="74" rx="8" ry="5" fill="#FFD6C9" opacity="0.9"/>
+                    <circle cx="61" cy="64" r="4.5" fill="#6B4423"/>
+                    <circle cx="99" cy="64" r="4.5" fill="#6B4423"/>
+                    <ellipse cx="80" cy="65" rx="3.5" ry="2.2" fill="#6B4423"/>
+                    <path d="M74 71 Q77 75 80 71 Q83 75 86 71" stroke="#6B4423" stroke-width="3" stroke-linecap="round" fill="none"/>
+                </svg>
+            </div>
+            <div>
+                <div class="inline-flex items-center gap-2 bg-puddingYellow border-2 border-caramelLight rounded-full px-4 py-1 mb-1.5 shadow-sm">
+                    <span class="text-lg">🍮</span>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-caramelDark tracking-wide">Pudding scal</h1>
+                    <span class="text-lg">✨</span>
+                </div>
+                <p class="text-sm sm:text-base text-caramelLight font-medium">
+                    แอปคำนวณ BMI & TDEE สุดนุ่มนิ่มกับน้องปอมปอมปุริน
+                </p>
+            </div>
+        </header>
+
+        <!-- 2. กล่องกรอกข้อมูล และปุ่มเลือกกิจกรรม 5 ระดับที่แตะง่าย -->
+        <section class="bg-creamyNude rounded-[2rem] p-6 sm:p-8 pudding-card border-2 border-caramelLight relative overflow-hidden">
+            <!-- ลวดลายมุมการ์ด -->
+            <div class="absolute -top-6 -right-6 w-20 h-20 bg-pastelPeach rounded-full opacity-50 pointer-events-none"></div>
+            <div class="absolute -bottom-6 -left-6 w-20 h-20 bg-puddingYellow rounded-full opacity-50 pointer-events-none"></div>
+
+            <form id="calcForm" class="relative z-10 space-y-6" novalidate>
+                
+                <!-- แถว: น้ำหนัก และ ส่วนสูง -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="weight" class="block text-sm font-bold text-caramelDark mb-1.5 flex items-center gap-1.5">
+                            <span>⚖️</span> น้ำหนัก (kg)
+                        </label>
+                        <input type="number" id="weight" step="0.1" min="1" max="300" placeholder="เช่น 55.5"
+                            class="w-full px-4 py-3.5 rounded-2xl bg-white border-2 border-caramelBorder/40 text-caramelDark font-semibold text-base placeholder-caramelLight/40 focus:outline-none focus:border-caramelLight focus:ring-4 focus:ring-puddingYellow transition-all">
+                    </div>
+                    <div>
+                        <label for="height" class="block text-sm font-bold text-caramelDark mb-1.5 flex items-center gap-1.5">
+                            <span>📏</span> ส่วนสูง (cm)
+                        </label>
+                        <input type="number" id="height" step="0.1" min="50" max="250" placeholder="เช่น 165"
+                            class="w-full px-4 py-3.5 rounded-2xl bg-white border-2 border-caramelBorder/40 text-caramelDark font-semibold text-base placeholder-caramelLight/40 focus:outline-none focus:border-caramelLight focus:ring-4 focus:ring-puddingYellow transition-all">
+                    </div>
+                </div>
+
+                <!-- แถว: อายุ และ เพศ -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="age" class="block text-sm font-bold text-caramelDark mb-1.5 flex items-center gap-1.5">
+                            <span>🎂</span> อายุ (ปี)
+                        </label>
+                        <input type="number" id="age" step="1" min="1" max="120" placeholder="เช่น 22"
+                            class="w-full px-4 py-3.5 rounded-2xl bg-white border-2 border-caramelBorder/40 text-caramelDark font-semibold text-base placeholder-caramelLight/40 focus:outline-none focus:border-caramelLight focus:ring-4 focus:ring-puddingYellow transition-all">
+                    </div>
+                    <div>
+                        <span class="block text-sm font-bold text-caramelDark mb-1.5 flex items-center gap-1.5">
+                            <span>💛</span> เพศ (สำหรับสูตรคำนวณ)
+                        </span>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="gender" value="female" class="peer sr-only" checked>
+                                <div class="w-full py-3.5 rounded-2xl border-2 border-caramelBorder/30 bg-white text-center font-bold text-caramelLight/80 peer-checked:bg-pastelPeach peer-checked:border-caramelLight peer-checked:text-caramelDark peer-checked:shadow-sm transition-all">
+                                    หญิง
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="gender" value="male" class="peer sr-only">
+                                <div class="w-full py-3.5 rounded-2xl border-2 border-caramelBorder/30 bg-white text-center font-bold text-caramelLight/80 peer-checked:bg-puddingYellow peer-checked:border-caramelLight peer-checked:text-caramelDark peer-checked:shadow-sm transition-all">
+                                    ชาย
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ระดับกิจกรรม 5 ระดับ (แบบปุ่มการ์ดแตะง่าย) -->
+                <div>
+                    <span class="block text-sm font-bold text-caramelDark mb-2 flex items-center gap-1.5">
+                        <span>🐾</span> เลือกระดับกิจกรรมประจำวัน (5 ระดับ)
+                    </span>
+                    <div class="space-y-2.5">
+                        <!-- ระดับ 1 -->
+                        <label class="block cursor-pointer">
+                            <input type="radio" name="activity" value="1.2" class="peer sr-only" checked>
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white border-2 border-caramelBorder/30 peer-checked:bg-puddingYellow/70 peer-checked:border-caramelLight transition-all">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xl bg-bgCreamYellow p-1.5 rounded-xl border border-puddingYellow">🛋️</span>
+                                    <div>
+                                        <div class="font-bold text-sm text-caramelDark">1. น้อยมาก (นั่งนิ่งๆ)</div>
+                                        <div class="text-xs text-caramelLight">ทำงานนั่งโต๊ะ ไม่ค่อยออกกำลังกาย</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold bg-white/80 px-2.5 py-1 rounded-full border border-caramelBorder/30 text-caramelLight">x1.2</span>
+                            </div>
+                        </label>
+                        <!-- ระดับ 2 -->
+                        <label class="block cursor-pointer">
+                            <input type="radio" name="activity" value="1.375" class="peer sr-only">
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white border-2 border-caramelBorder/30 peer-checked:bg-puddingYellow/70 peer-checked:border-caramelLight transition-all">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xl bg-bgCreamYellow p-1.5 rounded-xl border border-puddingYellow">🚶‍♀️</span>
+                                    <div>
+                                        <div class="font-bold text-sm text-caramelDark">2. เบา (ขยับตัวเล็กน้อย)</div>
+                                        <div class="text-xs text-caramelLight">ออกกำลังกาย 1–3 วัน/สัปดาห์</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold bg-white/80 px-2.5 py-1 rounded-full border border-caramelBorder/30 text-caramelLight">x1.375</span>
+                            </div>
+                        </label>
+                        <!-- ระดับ 3 -->
+                        <label class="block cursor-pointer">
+                            <input type="radio" name="activity" value="1.55" class="peer sr-only">
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white border-2 border-caramelBorder/30 peer-checked:bg-puddingYellow/70 peer-checked:border-caramelLight transition-all">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xl bg-bgCreamYellow p-1.5 rounded-xl border border-puddingYellow">🏃‍♀️</span>
+                                    <div>
+                                        <div class="font-bold text-sm text-caramelDark">3. ปานกลาง (กำลังดี)</div>
+                                        <div class="text-xs text-caramelLight">ออกกำลังกาย 3–5 วัน/สัปดาห์</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold bg-white/80 px-2.5 py-1 rounded-full border border-caramelBorder/30 text-caramelLight">x1.55</span>
+                            </div>
+                        </label>
+                        <!-- ระดับ 4 -->
+                        <label class="block cursor-pointer">
+                            <input type="radio" name="activity" value="1.725" class="peer sr-only">
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white border-2 border-caramelBorder/30 peer-checked:bg-puddingYellow/70 peer-checked:border-caramelLight transition-all">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xl bg-bgCreamYellow p-1.5 rounded-xl border border-puddingYellow">🔥</span>
+                                    <div>
+                                        <div class="font-bold text-sm text-caramelDark">4. หนัก (สายฟิต!)</div>
+                                        <div class="text-xs text-caramelLight">ออกกำลังกายหนัก 6–7 วัน/สัปดาห์</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold bg-white/80 px-2.5 py-1 rounded-full border border-caramelBorder/30 text-caramelLight">x1.725</span>
+                            </div>
+                        </label>
+                        <!-- ระดับ 5 -->
+                        <label class="block cursor-pointer">
+                            <input type="radio" name="activity" value="1.9" class="peer sr-only">
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white border-2 border-caramelBorder/30 peer-checked:bg-puddingYellow/70 peer-checked:border-caramelLight transition-all">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xl bg-bgCreamYellow p-1.5 rounded-xl border border-puddingYellow">🏆</span>
+                                    <div>
+                                        <div class="font-bold text-sm text-caramelDark">5. หนักมาก (ระดับนักกีฬา)</div>
+                                        <div class="text-xs text-caramelLight">ออกกำลังกายหนักทุกวัน หรือใช้แรงงานสูง</div>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold bg-white/80 px-2.5 py-1 rounded-full border border-caramelBorder/30 text-caramelLight">x1.9</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 3. ปุ่มคำนวณสีพาสเทลเด่นๆ -->
+                <div class="pt-2">
+                    <button type="submit"
+                        class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-puddingYellow via-[#FFE885] to-pastelPeach border-2 border-caramelLight text-caramelDark font-bold text-lg sm:text-xl pudding-btn flex items-center justify-center gap-2 cursor-pointer">
+                        <span>กดเช็คหุ่นนุ่มนิ่มกับปอมปอม</span>
+                        <span class="text-xl">🍮</span>
+                    </button>
+                </div>
+
+            </form>
+        </section>
+
+        <!-- 4. พื้นที่แสดงการ์ดพุดดิ้งผลลัพธ์ หรือกล่องแจ้งเตือน -->
+        <section id="resultContainer" class="hidden pt-2">
+            <div id="resultAnimatedWrapper" class="flex flex-col items-center">
+                
+                <!-- น้องปอมปอมปุรินถือป้าย (มีแอนิเมชันดุกดิ้ก) -->
+                <div id="pompomMascot" class="relative z-20 -mb-7 pointer-events-none animate-wiggle">
+                    <svg width="160" height="115" viewBox="0 0 160 115" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-md">
+                        <!-- หูซ้าย -->
+                        <path id="pomEarLeft" d="M40 50 C15 55, 8 85, 22 92 C35 98, 45 75, 48 60 Z" fill="#FFEFA1" stroke="#6B4423" stroke-width="3.5" stroke-linejoin="round" style="transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); transform-origin: 48px 60px;"/>
+                        <!-- หูขวา -->
+                        <path id="pomEarRight" d="M120 50 C145 55, 152 85, 138 92 C125 98, 115 75, 112 60 Z" fill="#FFEFA1" stroke="#6B4423" stroke-width="3.5" stroke-linejoin="round" style="transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); transform-origin: 112px 60px;"/>
+                        <!-- ใบหน้ากลมๆ นุ่มนิ่ม (ปรับความอ้วน/ผอมตาม BMI) -->
+                        <ellipse id="pomHead" cx="80" cy="68" rx="46" ry="38" fill="#FFEFA1" stroke="#6B4423" stroke-width="3.5" style="transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);"/>
+                        <!-- หมวกเบเร่ต์น้ำตาลคาราเมล -->
+                        <ellipse cx="80" cy="30" rx="34" ry="12" fill="#8B5E3C" stroke="#6B4423" stroke-width="3.5"/>
+                        <path d="M77 18 C77 12, 83 12, 83 18" stroke="#6B4423" stroke-width="3.5" stroke-linecap="round"/>
+                        <!-- แก้มชมพูพาสเทล -->
+                        <ellipse id="pomCheekLeft" cx="52" cy="74" rx="8" ry="5" fill="#FFD6C9" opacity="0.9" style="transition: all 0.6s ease;"/>
+                        <ellipse id="pomCheekRight" cx="108" cy="74" rx="8" ry="5" fill="#FFD6C9" opacity="0.9" style="transition: all 0.6s ease;"/>
+                        <!-- ดวงตา -->
+                        <circle cx="61" cy="64" r="4" fill="#6B4423"/>
+                        <circle cx="99" cy="64" r="4" fill="#6B4423"/>
+                        <!-- จมูกและปาก -->
+                        <ellipse cx="80" cy="65" rx="3.5" ry="2.2" fill="#6B4423"/>
+                        <path d="M74 71 Q77 75 80 71 Q83 75 86 71" stroke="#6B4423" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        <!-- อุ้งมือน้อยๆ จับป้ายกระดาษด้านหน้า -->
+                        <ellipse cx="48" cy="100" rx="11" ry="8" fill="#FFEFA1" stroke="#6B4423" stroke-width="3"/>
+                        <ellipse cx="112" cy="100" rx="11" ry="8" fill="#FFEFA1" stroke="#6B4423" stroke-width="3"/>
+                    </svg>
+                </div>
+
+                <!-- ป้ายกระดาษผลลัพธ์ / แจ้งเตือน -->
+                <div class="w-full bg-[#FFFDF7] border-4 border-caramelLight rounded-[2rem] p-6 pt-11 paper-sign relative z-10 text-center">
+                    <!-- เทปกาวตกแต่ง -->
+                    <div class="w-20 h-5 bg-pastelPeach/80 rounded-sm absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-2 border border-caramelLight/20"></div>
+                    <!-- เนื้อหาที่จะถูกอัปเดตโดย JavaScript -->
+                    <div id="signContent"></div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- หมายเหตุท้ายเว็บชัดเจน -->
+        <footer class="bg-creamyNude/80 border-2 border-caramelBorder/20 rounded-2xl p-4 text-center text-xs text-caramelLight leading-relaxed space-y-1">
+            <p class="font-bold text-caramelDark">🍮 หมายเหตุการใช้งาน (Pudding scal)</p>
+            <p>
+                สูตรคำนวณ <strong>BMI</strong> = น้ำหนัก (kg) / [ส่วนสูง (cm)/100]² &nbsp;|&nbsp; 
+                สูตร <strong>BMR</strong> ใช้สมการ <strong>Mifflin-St Jeor</strong> และ <strong>TDEE</strong> = BMR × ตัวคูณระดับกิจกรรม
+            </p>
+            <p>
+                เกณฑ์การแปลผลนี้เหมาะสำหรับ <strong>ผู้ใหญ่ อายุ 18 ปีขึ้นไป</strong> เท่านั้น เพื่อใช้อ้างอิงเบื้องต้น ไม่ใช่การวินิจฉัยทางการแพทย์นะคะ 💛
+            </p>
+        </footer>
+
+    </main>
+
+    <script>
+        document.getElementById('calcForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            // ดึงค่าจากฟอร์ม
+            const weightRaw = document.getElementById('weight').value.trim();
+            const heightRaw = document.getElementById('height').value.trim();
+            const ageRaw = document.getElementById('age').value.trim();
+            const genderEl = document.querySelector('input[name="gender"]:checked');
+            const activityEl = document.querySelector('input[name="activity"]:checked');
+
+            const weight = parseFloat(weightRaw);
+            const height = parseFloat(heightRaw);
+            const age = parseInt(ageRaw, 10);
+            const gender = genderEl ? genderEl.value : null;
+            const activityFactor = activityEl ? parseFloat(activityEl.value) : null;
+
+            // 1. ตรวจสอบความครบถ้วนและความถูกต้องของข้อมูล
+            if (
+                weightRaw === '' || heightRaw === '' || ageRaw === '' || !gender || !activityFactor ||
+                isNaN(weight) || isNaN(height) || isNaN(age) ||
+                weight <= 0 || weight > 300 ||
+                height <= 0 || height > 250 ||
+                age <= 0 || age > 120
+            ) {
+                updatePompomShape('normal');
+                showWarningSign(
+                    "แง๊~ เดี๋ยวก่อนน้า",
+                    "ขอข้อมูลครบและถูกต้องก่อน<br>ค่อยมาคำนวนกันน้า 🍮💛",
+                    "ลองเช็คน้ำหนัก ส่วนสูง และอายุ<br>ให้เป็นตัวเลขที่ถูกต้องอีกทีนะจ๊ะ"
+                );
+                return;
+            }
+
+            // 2. คำนวณ BMI = น้ำหนัก(kg) / [ส่วนสูง(cm)/100]^2
+            const heightInMeters = height / 100;
+            const bmi = weight / (heightInMeters * heightInMeters);
+            const bmiFormatted = bmi.toFixed(2);
+
+            // 3. คำนวณ BMR ด้วยสูตร Mifflin-St Jeor
+            let bmr = 0;
+            if (gender === 'male') {
+                bmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+            } else {
+                bmr = (10 * weight) + (6.25 * height) - (5 * age) - 161;
+            }
+
+            // 4. คำนวณ TDEE = BMR * ตัวคูณระดับกิจกรรม (แสดงเป็นจำนวนเต็ม)
+            const tdee = Math.round(bmr * activityFactor);
+
+            // 5. แปลผล BMI + ปรับรูปร่างน้องปอมปอมปุริน + ป้ายสติ๊กเกอร์
+            let bmiCategory = '';
+            let stickerClass = '';
+            let stickerEmoji = '';
+            let advice = '';
+
+            if (bmi < 18.5) {
+                bmiCategory = 'น้ำหนักน้อย / ผอมไปนิด';
+                stickerClass = 'bg-blue-100 text-blue-800 border-blue-300';
+                stickerEmoji = '🫐';
+                advice = 'ทานอาหารที่มีประโยชน์และอร่อยๆ เพิ่มพลังงานอีกนิด จะได้มีแก้มนุ่มนิ่มแข็งแรงน้า!';
+                updatePompomShape('thin');
+            } else if (bmi < 23.0) {
+                bmiCategory = 'สมส่วน / นุ่มนิ่มกำลังดี';
+                stickerClass = 'bg-green-100 text-green-800 border-green-300';
+                stickerEmoji = '🌿';
+                advice = 'เย้! หุ่นดีสมส่วนมากเลย รักษาการทานและการออกกำลังกายแบบนี้ต่อไปนะจ๊ะ';
+                updatePompomShape('normal');
+            } else if (bmi < 25.0) {
+                bmiCategory = 'น้ำหนักเกินเล็กน้อย';
+                stickerClass = 'bg-puddingYellow text-caramelDark border-caramelBorder';
+                stickerEmoji = '🍮';
+                advice = 'เริ่มมีน้ำมีนวลน่ารักๆ แล้ว ลองขยับตัวเบาๆ และลดของหวานลงนิดนึง จะฟิตสุดๆ เลย';
+                updatePompomShape('chubby');
+            } else if (bmi < 30.0) {
+                bmiCategory = 'อ้วนระดับ 1';
+                stickerClass = 'bg-pastelPeach text-caramelDark border-caramelBorder';
+                stickerEmoji = '🍑';
+                advice = 'ค่อยๆ ปรับการกินให้สมดุลและออกกำลังกายสม่ำเสมอนะ ปอมปอมเป็นกำลังใจให้เสมอ!';
+                updatePompomShape('fat');
+            } else {
+                bmiCategory = 'อ้วนระดับ 2';
+                stickerClass = 'bg-red-100 text-red-800 border-red-300';
+                stickerEmoji = '🍓';
+                advice = 'เพื่อสุขภาพที่แข็งแรงในระยะยาว ลองเริ่มปรับอาหารทีละนิดหรือปรึกษาคุณหมอนะครับ';
+                updatePompomShape('veryfat');
+            }
+
+            // คำนวณตำแหน่งตัวชี้บนแถบเกจวัด BMI (ช่วงแสดงผล 14 ถึง 36)
+            const clampedBmi = Math.max(14, Math.min(36, bmi));
+            const markerPercent = ((clampedBmi - 14) / (36 - 14)) * 100;
+
+            // แสดงผลลัพธ์บนป้ายกระดาษ
+            const signContent = document.getElementById('signContent');
+            signContent.innerHTML = `
+                <h2 class="text-lg sm:text-xl font-bold text-caramelDark mb-4">✨ ผลเช็คหุ่นนุ่มนิ่มมาแล้วจ้า! ✨</h2>
+                
+                <!-- การ์ดตัวเลข BMI และ TDEE -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    <div class="bg-bgCreamYellow border-2 border-puddingYellow rounded-2xl p-3.5 shadow-sm">
+                        <div class="text-xs font-bold text-caramelLight mb-1">ค่าดัชนีมวลกาย (BMI)</div>
+                        <div class="text-3xl font-bold text-caramelDark">${bmiFormatted}</div>
+                    </div>
+                    <div class="bg-pastelPeach/40 border-2 border-pastelPeach rounded-2xl p-3.5 shadow-sm">
+                        <div class="text-xs font-bold text-caramelLight mb-1">พลังงานที่ใช้ต่อวัน (TDEE)</div>
+                        <div class="text-2xl sm:text-3xl font-bold text-caramelDark">${tdee.toLocaleString()} <span class="text-sm font-semibold">kcal/วัน</span></div>
+                    </div>
+                </div>
+
+                <!-- แถบเกจวัดระดับ BMI สีพาสเทล -->
+                <div class="mb-5 px-1">
+                    <div class="flex justify-between text-[10px] font-bold text-caramelLight/80 mb-1.5">
+                        <span>ผอม</span>
+                        <span>สมส่วน</span>
+                        <span>ท้วม</span>
+                        <span>อ้วน 1</span>
+                        <span>อ้วน 2</span>
+                    </div>
+                    <div class="relative w-full h-4 rounded-full overflow-hidden border-2 border-caramelLight/30 flex">
+                        <div class="h-full bg-blue-200" style="width: 20.5%;"></div>      <!-- < 18.5 -->
+                        <div class="h-full bg-green-200" style="width: 20.5%;"></div>     <!-- 18.5 - 22.9 -->
+                        <div class="h-full bg-puddingYellow" style="width: 9%;"></div>    <!-- 23.0 - 24.9 -->
+                        <div class="h-full bg-pastelPeach" style="width: 22.7%;"></div>   <!-- 25.0 - 29.9 -->
+                        <div class="h-full bg-red-200" style="width: 27.3%;"></div>       <!-- >= 30.0 -->
+                    </div>
+                    <!-- ตัวชี้ตำแหน่ง BMI (เข็มพุดดิ้ง) -->
+                    <div class="relative w-full h-5">
+                        <div class="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-700" style="left: ${markerPercent}%;">
+                            <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[8px] border-b-caramelDark"></div>
+                            <span class="text-[10px] font-bold text-caramelDark bg-white/90 px-1.5 rounded-full border border-caramelLight/30 shadow-sm">${bmiFormatted}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ป้ายสติ๊กเกอร์บอกสถานะสุขภาพน่ารักๆ -->
+                <div class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full border-2 font-bold text-sm mb-3 sticker-badge ${stickerClass}">
+                    <span>${stickerEmoji}</span>
+                    <span>${bmiCategory}</span>
+                    <span>✨</span>
+                </div>
+
+                <!-- คำอธิบายเพิ่มเติมสำหรับผู้ใหญ่ -->
+                <p class="text-sm text-caramelDark/90 leading-relaxed bg-creamyNude p-3.5 rounded-2xl border-2 border-caramelBorder/20">
+                    ${advice}
+                </p>
+
+                <!-- ฟีเจอร์เสริม: Purin Macro Pudding (กล่องสัดส่วนอาหาร 3 ชั้น) -->
+                <div class="mt-6 pt-5 border-t-2 border-dashed border-caramelBorder/30 text-left">
+                    <div class="flex items-center justify-center gap-2 mb-3">
+                        <span class="text-lg">🍮</span>
+                        <h3 class="text-base sm:text-lg font-bold text-caramelDark">Purin Macro Pudding</h3>
+                        <span class="text-[11px] font-bold bg-pastelPeach/70 text-caramelDark px-2 py-0.5 rounded-full border border-caramelLight/20">กล่อง 3 ชั้น</span>
+                    </div>
+
+                    <!-- ปุ่มเลือกโหมดเป้าหมายพลังงานต่อวัน -->
+                    <div class="grid grid-cols-3 gap-2 mb-4" id="goalButtons">
+                        <button type="button" data-offset="-300" data-label="ลดไขมัน (-300)" class="goal-btn py-2 px-1.5 rounded-xl border-2 border-caramelBorder/30 bg-white text-center transition-all cursor-pointer">
+                            <div class="text-xs font-bold text-caramelDark">ลดไขมัน</div>
+                            <div class="text-[10px] text-caramelLight">-300 kcal</div>
+                        </button>
+                        <button type="button" data-offset="0" data-label="รักษาหุ่นนุ่มฟู" class="goal-btn py-2 px-1.5 rounded-xl border-2 border-caramelLight bg-puddingYellow text-center shadow-sm transition-all cursor-pointer">
+                            <div class="text-xs font-bold text-caramelDark">รักษาหุ่นนุ่มฟู</div>
+                            <div class="text-[10px] text-caramelLight">TDEE พอดี</div>
+                        </button>
+                        <button type="button" data-offset="250" data-label="เพิ่มกล้ามเนื้อ (+250)" class="goal-btn py-2 px-1.5 rounded-xl border-2 border-caramelBorder/30 bg-white text-center transition-all cursor-pointer">
+                            <div class="text-xs font-bold text-caramelDark">เพิ่มกล้ามเนื้อ</div>
+                            <div class="text-[10px] text-caramelLight">+250 kcal</div>
+                        </button>
+                    </div>
+
+                    <!-- กล่องพุดดิ้ง 3 ชั้น แสดงสัดส่วนสารอาหารเป็นกรัมต่อวัน -->
+                    <div class="bg-[#FFF9EC] border-2 border-caramelLight rounded-2xl p-3.5 shadow-sm">
+                        <div class="flex items-center justify-between text-xs font-bold text-caramelDark mb-2.5 px-1">
+                            <span>เป้าหมาย: <span id="macroGoalLabel">รักษาหุ่นนุ่มฟู</span></span>
+                            <span class="bg-white px-2.5 py-0.5 rounded-full border border-caramelBorder/30 text-caramelLight">
+                                <span id="macroTargetKcal">${tdee.toLocaleString()}</span> kcal/วัน
+                            </span>
+                        </div>
+
+                        <!-- กล่องอาหาร 3 ชั้นสไตล์พุดดิ้ง -->
+                        <div class="flex flex-col gap-1.5 rounded-2xl overflow-hidden border-2 border-caramelLight/40 p-1.5 bg-white">
+                            <!-- ชั้นบนสุด: ไขมันดี 25% (ซอสคาราเมลอ่อน) -->
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-pastelPeach/80 border border-caramelLight/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-base">🥑</span>
+                                    <div>
+                                        <div class="text-xs font-bold text-caramelDark">ชั้นที่ 1: ไขมันดี (25%)</div>
+                                        <div class="text-[10px] text-caramelLight">9 kcal / กรัม</div>
+                                    </div>
+                                </div>
+                                <div class="text-base font-bold text-caramelDark"><span id="macroFat">--</span> <span class="text-xs font-semibold">g/วัน</span></div>
+                            </div>
+
+                            <!-- ชั้นกลาง: โปรตีน 30% (ครีมคาราเมลพีช) -->
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-puddingYellow border border-caramelLight/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-base">🥚</span>
+                                    <div>
+                                        <div class="text-xs font-bold text-caramelDark">ชั้นที่ 2: โปรตีน (30%)</div>
+                                        <div class="text-[10px] text-caramelLight">4 kcal / กรัม</div>
+                                    </div>
+                                </div>
+                                <div class="text-base font-bold text-caramelDark"><span id="macroProtein">--</span> <span class="text-xs font-semibold">g/วัน</span></div>
+                            </div>
+
+                            <!-- ชั้นล่างสุด: คาร์โบไฮเดรต 45% (เนื้อพุดดิ้งครีมมี่) -->
+                            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-bgCreamYellow border border-caramelLight/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-base">🍚</span>
+                                    <div>
+                                        <div class="text-xs font-bold text-caramelDark">ชั้นที่ 3: คาร์โบไฮเดรต (45%)</div>
+                                        <div class="text-[10px] text-caramelLight">4 kcal / กรัม</div>
+                                    </div>
+                                </div>
+                                <div class="text-base font-bold text-caramelDark"><span id="macroCarb">--</span> <span class="text-xs font-semibold">g/วัน</span></div>
+                            </div>
+                        </div>
+
+                        <!-- ข้อความแนะนำน่ารักๆ จากน้องปอมปอมปุริน -->
+                        <div class="mt-3 p-3 rounded-xl bg-white/90 border-2 border-puddingYellow flex items-start gap-2.5">
+                            <span class="text-xl shrink-0">🍮</span>
+                            <p id="macroPomAdvice" class="text-xs text-caramelDark/90 leading-relaxed font-medium">
+                                กินให้พอดีแบบนี้ จะได้มีแรงเดินเล่นและหุ่นนุ่มฟูสดใสไปนานๆ น้า! 💛
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // ผูกฟังก์ชันคำนวณกล่อง Purin Macro Pudding 3 ชั้นกับค่า TDEE ที่คำนวณได้
+            setupMacroPudding(tdee);
+
+            // เล่นแอนิเมชันการ์ดพุดดิ้งดึ๋งและน้องปอมปอมดุกดิ้ก
+            triggerPuddingAnimation();
+        });
+
+        // ฟังก์ชันจัดการปุ่มเป้าหมายและคำนวณสัดส่วนสารอาหาร 3 ชั้น (กรัม/วัน)
+        function setupMacroPudding(baseTdee) {
+            const buttons = document.querySelectorAll('.goal-btn');
+            const targetKcalEl = document.getElementById('macroTargetKcal');
+            const goalLabelEl = document.getElementById('macroGoalLabel');
+            const proteinEl = document.getElementById('macroProtein');
+            const carbEl = document.getElementById('macroCarb');
+            const fatEl = document.getElementById('macroFat');
+            const adviceEl = document.getElementById('macroPomAdvice');
+
+            const adviceMap = {
+                '-300': 'ค่อยๆ ลดแบบใจดีกับตัวเองน้า เน้นโปรตีนเยอะๆ จะได้อิ่มนานและไม่หิวจุกจิก ปอมปอมเอาใจช่วย! 🍑✨',
+                '0': 'กินให้พอดีแบบนี้ จะได้มีแรงเดินเล่นและหุ่นนุ่มฟูสดใสไปนานๆ น้า! 🍮💛',
+                '250': 'เติมพลังให้เต็มที่เพื่อกล้ามเนื้อที่แข็งแรง! อย่าลืมพักผ่อนให้พอและดื่มน้ำเยอะๆ นะจ๊ะ 🍚💪'
+            };
+
+            function updateMacros(offset, label) {
+                const targetKcal = Math.max(0, Math.round(baseTdee + offset));
+                // โปรตีน 30% (4 kcal/g), คาร์บ 45% (4 kcal/g), ไขมันดี 25% (9 kcal/g)
+                const proteinGrams = Math.round((targetKcal * 0.30) / 4);
+                const carbGrams = Math.round((targetKcal * 0.45) / 4);
+                const fatGrams = Math.round((targetKcal * 0.25) / 9);
+
+                targetKcalEl.textContent = targetKcal.toLocaleString();
+                goalLabelEl.textContent = label;
+                proteinEl.textContent = proteinGrams.toLocaleString();
+                carbEl.textContent = carbGrams.toLocaleString();
+                fatEl.textContent = fatGrams.toLocaleString();
+                if (adviceEl) {
+                    adviceEl.textContent = adviceMap[String(offset)] || adviceMap['0'];
+                }
+            }
+
+            // เริ่มต้นด้วยโหมดรักษาหุ่นนุ่มฟู (TDEE พอดี)
+            updateMacros(0, 'รักษาหุ่นนุ่มฟู');
+
+            buttons.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    buttons.forEach(b => {
+                        b.classList.remove('border-caramelLight', 'bg-puddingYellow', 'shadow-sm');
+                        b.classList.add('border-caramelBorder/30', 'bg-white');
+                    });
+                    this.classList.remove('border-caramelBorder/30', 'bg-white');
+                    this.classList.add('border-caramelLight', 'bg-puddingYellow', 'shadow-sm');
+
+                    const offset = parseInt(this.getAttribute('data-offset'), 10);
+                    const label = this.getAttribute('data-label');
+                    updateMacros(offset, label);
+                });
+            });
+        }
+
+        // ฟังก์ชันแสดงป้ายแจ้งเตือนแบบใจดี
+        function showWarningSign(title, mainMessage, subMessage) {
+            const signContent = document.getElementById('signContent');
+            signContent.innerHTML = `
+                <div class="py-2">
+                    <div class="inline-block bg-pastelPeach text-caramelDark text-xs font-bold px-3.5 py-1 rounded-full border-2 border-caramelLight/30 mb-3">
+                        ${title}
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-bold text-caramelDark leading-relaxed mb-3">
+                        ${mainMessage}
+                    </h2>
+                    <p class="text-sm text-caramelLight leading-relaxed bg-puddingYellow/50 p-3.5 rounded-2xl border-2 border-puddingYellow">
+                        ${subMessage}
+                    </p>
+                </div>
+            `;
+            triggerPuddingAnimation();
+        }
+
+        // ฟังก์ชันปรับความอ้วน/ผอมของน้องปอมปอมปุรินตามหุ่น
+        function updatePompomShape(level) {
+            const head = document.getElementById('pomHead');
+            const earL = document.getElementById('pomEarLeft');
+            const earR = document.getElementById('pomEarRight');
+            const cheekL = document.getElementById('pomCheekLeft');
+            const cheekR = document.getElementById('pomCheekRight');
+            if (!head) return;
+
+            const shapes = {
+                thin:    { rx: 36, ry: 38, earShift: 10,  cheekShift: 8,  cheekRx: 6 },
+                normal:  { rx: 46, ry: 38, earShift: 0,   cheekShift: 0,  cheekRx: 8 },
+                chubby:  { rx: 54, ry: 40, earShift: -8,  cheekShift: -6, cheekRx: 10 },
+                fat:     { rx: 61, ry: 42, earShift: -15, cheekShift: -12, cheekRx: 12 },
+                veryfat: { rx: 68, ry: 44, earShift: -21, cheekShift: -16, cheekRx: 14 }
+            };
+            const s = shapes[level] || shapes.normal;
+            head.setAttribute('rx', s.rx);
+            head.setAttribute('ry', s.ry);
+            earL.style.transform = `translateX(${s.earShift}px)`;
+            earR.style.transform = `translateX(${-s.earShift}px)`;
+            cheekL.setAttribute('cx', 52 + s.cheekShift);
+            cheekR.setAttribute('cx', 108 - s.cheekShift);
+            cheekL.setAttribute('rx', s.cheekRx);
+            cheekR.setAttribute('rx', s.cheekRx);
+        }
+
+        // ฟังก์ชันเล่นแอนิเมชันการ์ดพุดดิ้งดึ๋งและน้องปอมปอมดุกดิ้ก
+        function triggerPuddingAnimation() {
+            const resultContainer = document.getElementById('resultContainer');
+            const wrapper = document.getElementById('resultAnimatedWrapper');
+
+            resultContainer.classList.remove('hidden');
+            wrapper.classList.remove('animate-pudding-jiggle');
+            void wrapper.offsetWidth; // บังคับให้รีเฟรชแอนิเมชัน
+            wrapper.classList.add('animate-pudding-jiggle');
+
+            resultContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    </script>
+</body>
+</html>
